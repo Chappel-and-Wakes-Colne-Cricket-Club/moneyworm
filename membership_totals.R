@@ -1,9 +1,14 @@
 ## from stripe
-stripe_transactions <- read.csv("../moneyworm-data/unified_payments.csv")
+all_stripe_transactions <- read.csv("../moneyworm-data/unified_payments.csv")
+
+stripe_transactions <- all_stripe_transactions[
+  (all_stripe_transactions$Status!= "Paid"),]
 
 total_stripe <- sum(stripe_transactions$Amount)
-all_stars_stripe <- sum(stripe_transactions[grepl("All Stars", stripe_transactions$Description),]$Amount)
-dynamos_stripe <- sum(stripe_transactions[grepl("Dynamo", stripe_transactions$Description),]$Amount)
+all_stars_stripe <- sum(stripe_transactions[
+  grepl("All Stars", stripe_transactions$Description),]$Amount)
+dynamos_stripe <- sum(stripe_transactions[
+  grepl("Dynamo", stripe_transactions$Description),]$Amount)
 
 # adult hardball is £75, but can be half that for first year. We can also have
 # invoices for multiple players, modulo of the half price should catch them all
