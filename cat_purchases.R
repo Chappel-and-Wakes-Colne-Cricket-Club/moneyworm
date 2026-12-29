@@ -15,8 +15,16 @@ read_product_library <- function(library_file){
                     Category = category))
 }
 
-# Match on product id, then on name, "none" if the product isn't in the library
+# Match on product id, then on name, "none" if the product isn't in the library.
+# Teamwear orders and dated indoor match fees (e.g. "13/10 - indoor") aren't in
+# the library, so are recognised by name.
 find_category <- function(product, product_library){
+  if ( any(grepl("teamwear as per order", product$name, ignore.case = TRUE)) ) {
+    return("Teamwear")
+  }
+  if ( any(grepl("\\b[0-9]{1,2}/[0-9]{1,2} *- *indoor", product$name, ignore.case = TRUE)) ) {
+    return("Match Fee")
+  }
   row <- match(product$productUuid, product_library$Id)
   if ( length(row) == 0 || is.na(row) ) {
     row <- match(product$name, product_library$Name)
@@ -51,7 +59,7 @@ category_totals <- function(purchases_json, week_start, week_end,
   #purchases_json <- purch_j
   product_library <- read_product_library(library_file)
   cat_totals <- data.frame(WeekStart=week_start, WeekEnd=week_end, 
-                      Category = unique(c("none", product_library$Category)), Amount = 0)
+                      Category = unique(c("none", "Teamwear", product_library$Category)), Amount = 0)
   
   #sprintf ("There are %s purchases", length(purchases_json$purchases))
   #print(length(purchases_json$purchases))
