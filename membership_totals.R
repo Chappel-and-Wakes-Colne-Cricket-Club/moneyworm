@@ -1,5 +1,5 @@
 ## from stripe
-all_stripe_transactions <- read.csv("../moneyworm-data/unified_payments.csv")
+all_stripe_transactions <- read.csv("../accounts/stripe/unified_payments.csv")
 
 stripe_transactions <- all_stripe_transactions[
   (all_stripe_transactions$Status == "Paid"),]

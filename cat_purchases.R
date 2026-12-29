@@ -26,13 +26,19 @@ category_totals <- function(purchases_json, week_start, week_end){
       price <- product$grossValue
       discount <- 0
       if (length (purchase$discounts) > 0 ) {
-        discount <- purchase$discounts[[1]]$percentage
+        discount_percent <- purchase$discounts[[1]]$percentage
+        if ( is.null(discount_percent) ) {
+          discount_amount <- purchase$discounts[[1]]$amount
+        }
+        else {
+          discount_amount <- (1 - discount_percent/100) * price
+        }
       }
       category <- products[products$X.Name == name,]$X.Category.
       
       total <- cat_totals[cat_totals$Category == category,]$Amount
       
-      cat_totals[cat_totals$Category == category,]$Amount <- total + (1 - discount/100) * price
+      cat_totals[cat_totals$Category == category,]$Amount <- total + discount_amount
     }
   i <- i+1
   }
