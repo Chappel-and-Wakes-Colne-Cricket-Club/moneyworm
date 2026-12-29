@@ -1,0 +1,17 @@
+[
+  {
+    "pattern": "teamwear (as per )?order",
+    "category": "Teamwear",
+    "only_if_uncategorised": false
+  },
+  {
+    "pattern": "\\b[0-9]{1,2}/[0-9]{1,2} *- *indoor",
+    "category": "Match Fee",
+    "only_if_uncategorised": false
+  },
+  {
+    "pattern": "sponsor",
+    "category": "Sponsorship",
+    "only_if_uncategorised": true
+  }
+]

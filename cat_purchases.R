@@ -15,27 +15,41 @@ read_product_library <- function(library_file){
                     Category = category))
 }
 
-# Match on product id, then on name, "none" if the product isn't in the library.
-# Teamwear orders and dated indoor match fees (e.g. "13/10 - indoor") aren't in
-# the library, so are recognised by name.
-find_category <- function(product, product_library){
-  if ( any(grepl("teamwear (as per )?order", product$name, ignore.case = TRUE)) ) {
-    return("Teamwear")
+# Rules for categorising products by name. Each has a pattern (a regular
+# expression, ignoring case) and a category. Rules with only_if_uncategorised
+# set to true are used only for products that otherwise have no category, the
+# rest take priority over the product library. The first matching rule is used.
+read_custom_rules <- function(rules_file){
+  return(jsonlite::read_json(rules_file))
+}
+
+# Category of the first matching rule, or "none"
+match_custom_rules <- function(product, custom_rules, uncategorised){
+  for ( rule in custom_rules ) {
+    if ( isTRUE(rule$only_if_uncategorised) == uncategorised &&
+         any(grepl(rule$pattern, product$name, ignore.case = TRUE)) ) {
+      return(rule$category)
+    }
   }
-  if ( any(grepl("\\b[0-9]{1,2}/[0-9]{1,2} *- *indoor", product$name, ignore.case = TRUE)) ) {
-    return("Match Fee")
+  return("none")
+}
+
+# Custom rules first, then match the library on product id, then on name.
+# "none" if nothing matches.
+find_category <- function(product, product_library, custom_rules){
+  category <- match_custom_rules(product, custom_rules, uncategorised = FALSE)
+  if ( category != "none" ) {
+    return(category)
   }
   row <- match(product$productUuid, product_library$Id)
   if ( length(row) == 0 || is.na(row) ) {
     row <- match(product$name, product_library$Name)
   }
-  category <- "none"
   if ( length(row) > 0 && !is.na(row) ) {
     category <- product_library$Category[row]
   }
-  # only for products that would otherwise have no category
-  if ( category == "none" && any(grepl("sponsor", product$name, ignore.case = TRUE)) ) {
-    category <- "Sponsorship"
+  if ( category == "none" ) {
+    category <- match_custom_rules(product, custom_rules, uncategorised = TRUE)
   }
   return(category)
 }
@@ -58,20 +72,23 @@ product_amounts <- function(purchase){
 }
 
 category_totals <- function(purchases_json, week_start, week_end,
-                            library_file = "export_2026-12-29.xlsx"){
+                            library_file = "export_2026-12-29.xlsx",
+                            rules_file = "custom_rules.json"){
   #week_start <- start_date
   #week_end <- end_date
   #purchases_json <- purch_j
   product_library <- read_product_library(library_file)
+  custom_rules <- read_custom_rules(rules_file)
+  rule_categories <- vapply(custom_rules, function(rule) rule$category, character(1))
   cat_totals <- data.frame(WeekStart=week_start, WeekEnd=week_end, 
-                      Category = unique(c("none", "Teamwear", "Sponsorship", product_library$Category)), Amount = 0)
+                      Category = unique(c("none", rule_categories, product_library$Category)), Amount = 0)
   
   #sprintf ("There are %s purchases", length(purchases_json$purchases))
   #print(length(purchases_json$purchases))
   for ( purchase in purchases_json$purchases ) {
     amounts <- product_amounts(purchase)
     for ( i in seq_along(purchase$products) ){
-      category <- find_category(purchase$products[[i]], product_library)
+      category <- find_category(purchase$products[[i]], product_library, custom_rules)
       row <- cat_totals$Category == category
       cat_totals$Amount[row] <- cat_totals$Amount[row] + amounts[i]
     }
