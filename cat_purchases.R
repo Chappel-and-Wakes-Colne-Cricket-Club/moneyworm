@@ -27,6 +27,23 @@ find_category <- function(product, product_library){
   return(product_library$Category[row])
 }
 
+# What was actually paid for each product in a purchase. Discounts on a single
+# product come off that product, then the amount paid for the whole purchase is
+# shared in proportion, which spreads any purchase-wide discount (% or fixed).
+product_amounts <- function(purchase){
+  net <- vapply(purchase$products, function(product) {
+    discount <- product$discountValue
+    if ( is.null(discount) ) {
+      discount <- 0
+    }
+    return(as.numeric(product$grossValue - discount))
+  }, numeric(1))
+  if ( sum(net) == 0 ) {
+    return(net)
+  }
+  return(net * purchase$amount / sum(net))
+}
+
 category_totals <- function(purchases_json, week_start, week_end,
                             library_file = "export_2026-12-29.xlsx"){
   #week_start <- start_date
@@ -38,28 +55,13 @@ category_totals <- function(purchases_json, week_start, week_end,
   
   #sprintf ("There are %s purchases", length(purchases_json$purchases))
   #print(length(purchases_json$purchases))
-  i <- 1
   for ( purchase in purchases_json$purchases ) {
-    prodlength <- length(purchase$products)
-    for ( product in purchase$products ){ 
-      price <- product$grossValue
-      discount <- 0
-      if (length (purchase$discounts) > 0 ) {
-        discount_percent <- purchase$discounts[[1]]$percentage
-        if ( is.null(discount_percent) ) {
-          discount_amount <- purchase$discounts[[1]]$amount
-        }
-        else {
-          discount_amount <- (1 - discount_percent/100) * price
-        }
-      }
-      category <- find_category(product, product_library)
-      
-      total <- cat_totals[cat_totals$Category == category,]$Amount
-      
-      cat_totals[cat_totals$Category == category,]$Amount <- total + discount_amount
+    amounts <- product_amounts(purchase)
+    for ( i in seq_along(purchase$products) ){
+      category <- find_category(purchase$products[[i]], product_library)
+      row <- cat_totals$Category == category
+      cat_totals$Amount[row] <- cat_totals$Amount[row] + amounts[i]
     }
-  i <- i+1
   }
  # totals ["Week Start", ] <- weekstart
 #  totals ["Week End", ] <- weekend
