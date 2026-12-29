@@ -19,7 +19,7 @@ read_product_library <- function(library_file){
 # Teamwear orders and dated indoor match fees (e.g. "13/10 - indoor") aren't in
 # the library, so are recognised by name.
 find_category <- function(product, product_library){
-  if ( any(grepl("teamwear as per order", product$name, ignore.case = TRUE)) ) {
+  if ( any(grepl("teamwear (as per )?order", product$name, ignore.case = TRUE)) ) {
     return("Teamwear")
   }
   if ( any(grepl("\\b[0-9]{1,2}/[0-9]{1,2} *- *indoor", product$name, ignore.case = TRUE)) ) {
@@ -29,10 +29,15 @@ find_category <- function(product, product_library){
   if ( length(row) == 0 || is.na(row) ) {
     row <- match(product$name, product_library$Name)
   }
-  if ( length(row) == 0 || is.na(row) ) {
-    return("none")
+  category <- "none"
+  if ( length(row) > 0 && !is.na(row) ) {
+    category <- product_library$Category[row]
   }
-  return(product_library$Category[row])
+  # only for products that would otherwise have no category
+  if ( category == "none" && any(grepl("sponsor", product$name, ignore.case = TRUE)) ) {
+    category <- "Sponsorship"
+  }
+  return(category)
 }
 
 # What was actually paid for each product in a purchase. Discounts on a single
@@ -59,7 +64,7 @@ category_totals <- function(purchases_json, week_start, week_end,
   #purchases_json <- purch_j
   product_library <- read_product_library(library_file)
   cat_totals <- data.frame(WeekStart=week_start, WeekEnd=week_end, 
-                      Category = unique(c("none", "Teamwear", product_library$Category)), Amount = 0)
+                      Category = unique(c("none", "Teamwear", "Sponsorship", product_library$Category)), Amount = 0)
   
   #sprintf ("There are %s purchases", length(purchases_json$purchases))
   #print(length(purchases_json$purchases))
