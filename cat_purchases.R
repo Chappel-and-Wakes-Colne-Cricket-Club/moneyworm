@@ -15,19 +15,36 @@ read_product_library <- function(library_file){
                     Category = category))
 }
 
-# Rules for categorising products by name. Each has a pattern (a regular
-# expression, ignoring case) and a category. Rules with only_if_uncategorised
-# set to true are used only for products that otherwise have no category, the
-# rest take priority over the product library. The first matching rule is used.
+# Rules for categorising products. Each has a category and one or more
+# conditions, all of which must be met:
+#   pattern   - regular expression to find in the product name, ignoring case
+#   amount    - exact amount paid for the product, in pounds
+#   from, to  - first and last date of the purchase, as "YYYY-MM-DD"
+# Rules with only_if_uncategorised set to true are used only for products that
+# otherwise have no category, the rest take priority over the product library.
+# The first matching rule is used.
 read_custom_rules <- function(rules_file){
   return(jsonlite::read_json(rules_file))
 }
 
+# amount is in pence, as it comes from Zettle
+rule_matches <- function(rule, product, amount, date){
+  if ( is.null(rule$pattern) && is.null(rule$amount) &&
+       is.null(rule$from) && is.null(rule$to) ) {
+    return(FALSE)
+  }
+  return(
+    (is.null(rule$pattern) || any(grepl(rule$pattern, product$name, ignore.case = TRUE))) &&
+    (is.null(rule$amount) || isTRUE(abs(amount - rule$amount * 100) < 0.5)) &&
+    (is.null(rule$from) || isTRUE(date >= as.Date(rule$from))) &&
+    (is.null(rule$to) || isTRUE(date <= as.Date(rule$to))))
+}
+
 # Category of the first matching rule, or "none"
-match_custom_rules <- function(product, custom_rules, uncategorised){
+match_custom_rules <- function(product, custom_rules, uncategorised, amount, date){
   for ( rule in custom_rules ) {
     if ( isTRUE(rule$only_if_uncategorised) == uncategorised &&
-         any(grepl(rule$pattern, product$name, ignore.case = TRUE)) ) {
+         rule_matches(rule, product, amount, date) ) {
       return(rule$category)
     }
   }
@@ -36,8 +53,10 @@ match_custom_rules <- function(product, custom_rules, uncategorised){
 
 # Custom rules first, then match the library on product id, then on name.
 # "none" if nothing matches.
-find_category <- function(product, product_library, custom_rules){
-  category <- match_custom_rules(product, custom_rules, uncategorised = FALSE)
+find_category <- function(product, product_library, custom_rules,
+                          amount = NA, date = NA){
+  category <- match_custom_rules(product, custom_rules, uncategorised = FALSE,
+                                   amount, date)
   if ( category != "none" ) {
     return(category)
   }
@@ -49,7 +68,8 @@ find_category <- function(product, product_library, custom_rules){
     category <- product_library$Category[row]
   }
   if ( category == "none" ) {
-    category <- match_custom_rules(product, custom_rules, uncategorised = TRUE)
+    category <- match_custom_rules(product, custom_rules, uncategorised = TRUE,
+                                   amount, date)
   }
   return(category)
 }
@@ -87,8 +107,10 @@ category_totals <- function(purchases_json, week_start, week_end,
   #print(length(purchases_json$purchases))
   for ( purchase in purchases_json$purchases ) {
     amounts <- product_amounts(purchase)
+    date <- as.Date(substr(purchase$timestamp, 1, 10))
     for ( i in seq_along(purchase$products) ){
-      category <- find_category(purchase$products[[i]], product_library, custom_rules)
+      category <- find_category(purchase$products[[i]], product_library, custom_rules,
+                                amounts[i], date)
       row <- cat_totals$Category == category
       cat_totals$Amount[row] <- cat_totals$Amount[row] + amounts[i]
     }

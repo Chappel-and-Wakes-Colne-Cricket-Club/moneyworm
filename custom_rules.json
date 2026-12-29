@@ -10,6 +10,13 @@
     "only_if_uncategorised": false
   },
   {
+    "amount": 2948.41,
+    "from": "2026-02-01",
+    "to": "2026-02-28",
+    "category": "Teamwear",
+    "only_if_uncategorised": false
+  },
+  {
     "pattern": "sponsor",
     "category": "Sponsorship",
     "only_if_uncategorised": true
